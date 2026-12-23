@@ -8,7 +8,22 @@ import { buildWorld } from './world.js'; import { Character } from './character.
 import { ItemView, FX, Ghost } from './view.js'; import { Sound } from './audio.js'; import { SetPieces } from './setpiece.js'; import { RD, newRec, record } from './rival.js'; import { windU } from './flora.js';
 const $ = s => document.querySelector(s), V3 = THREE.Vector3, P = new URLSearchParams(location.search);
 installFog(); THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace('#define SUN_LIGHT_CASCADES 2', '#define SUN_LIGHT_CASCADES 3');
-const canvas = $('#c'), R = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); R.toneMapping = THREE.NoToneMapping; R.outputColorSpace = THREE.LinearSRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.info.autoReset = false;
+const canvas = $('#c');
+function graphicsUnavailable() {
+  const b = $('#go');
+  b.textContent = '3D 화면을 열 수 없어요 · 다시 시도';
+  b.disabled = false;
+  b.title = 'WebGL 2를 지원하는 브라우저에서 하드웨어 가속을 켜고 다시 시도하세요.';
+  b.onclick = () => location.reload();
+  $('#title').classList.remove('off');
+  $('#hud').classList.remove('on');
+}
+function makeRenderer() {
+  try { return new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); }
+  catch (e) { graphicsUnavailable(); throw e; }
+}
+const R = makeRenderer();
+canvas.addEventListener('webglcontextlost', () => { graphicsUnavailable(); }); R.toneMapping = THREE.NoToneMapping; R.outputColorSpace = THREE.LinearSRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.info.autoReset = false;
 const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0xffffff, .0001); const cam = new THREE.PerspectiveCamera(66, 16 / 9, .25, 9500); cam.layers.enable(2);
 const sun = new SunLight(0xffe2b4, 5.7); sun.position.copy(SUN).multiplyScalar(100); sun.castShadow = true; sun.shadow.mapSize.set(3072, 3072); sun.shadow.camera.far = 1000; sun.shadow.split1 = 34; sun.shadow.split2 = 190; sun.shadow.normalBias = .035; sun.shadow.bias = -.00012; sun.shadow.radius = 1.6; scene.add(sun); scene.add(new THREE.HemisphereLight(0x9fd0ff, 0x4f8f78, .55));
 const fixed = P.get('res'); let W = 0, H = 0, post; const ratio = +(P.get('scale') || 1); const size = () => { [W, H] = fixed ? fixed.split('x').map(Number) : [Math.round(innerWidth * Math.min(devicePixelRatio, 2) * ratio), Math.round(innerHeight * Math.min(devicePixelRatio, 2) * ratio)]; R.setPixelRatio(1); R.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); post ? post.resize(W, H) : post = new Post(R, W, H, { msaa: +(P.get('msaa') ?? 4) }); };
@@ -105,7 +120,7 @@ function render() { R.info.reset(); ocean.update(T, cam, W, H); if (!G.noSky) sk
 Object.assign(G, { step, render, tick(dt, n = 1) { for (let i = 0; i < n; i++) { step(dt); if (i === n - 1 || n < 3) { G.dtLast = dt; render(); } } }, goto(s, v = 60) { game.legit = false; if (!started) { started = true; $('#title').classList.add('off'); $('#hud').classList.add('on'); } game.state = 'run'; game.place(s, v); camS.init = false; G.cut = true; ch.resetCloth(); for (const c of level.items.checks) c.done = c.s < s; }, press(k, v) { if (v && !K[k]) { if (k === 'jump') edgeJ = true; if (k === 'brake') edgeS = true; if (k === 'drift') edgeT = true; } K[k] = v; }, get T() { return T; } });
 // 暖機：把所有物件（含視錐外、暫時隱藏的）先畫一次，著色器編譯與頂點上傳都在載入時做完，跑的時候才不會卡單幀
 function warm() { const L = []; for (const root of [scene, fx.scene]) root.traverse(o => { L.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); render(); R.getContext().finish(); for (const [o, v, c] of L) { o.visible = v; o.frustumCulled = c; } }
-Promise.all(pending).then(async () => { ghost = new Ghost(fx.scene, ch); R.compile(scene, cam); R.compile(fx.scene, cam); step(1 / 60); render(); if (P.get('warm') !== '0') warm(); render(); const gl = R.getContext(); gl.finish(); G.ready = true; const ex = gl.getExtension('WEBGL_debug_renderer_info'); G.gpu = gl.getParameter(ex ? ex.UNMASKED_RENDERER_WEBGL : gl.RENDERER); const b = $('#go'); b.disabled = false; b.textContent = "시작 · Enter"; if (P.get('manual') !== '1') simRivals(); else if (P.get('ghost')) { G.ghostTest = true; await simRivals(); } if (auto) begin(); if (P.get('manual') === '1') return; let last = performance.now(); const loop = n => { requestAnimationFrame(loop); const dt = (n - last) / 1000; last = n; if (paused || dt <= 0) return; G.dtLast = dt; step(dt); render(); }; requestAnimationFrame(loop); }).catch(e => {
+Promise.all(pending).then(async () => { ghost = new Ghost(fx.scene, ch); R.compile(scene, cam); R.compile(fx.scene, cam); step(1 / 60); render(); if (P.get('warm') !== '0') warm(); render(); const gl = R.getContext(); gl.finish(); if (gl.isContextLost()) { graphicsUnavailable(); return; } G.ready = true; const ex = gl.getExtension('WEBGL_debug_renderer_info'); G.gpu = gl.getParameter(ex ? ex.UNMASKED_RENDERER_WEBGL : gl.RENDERER); const b = $('#go'); b.disabled = false; b.textContent = "시작 · Enter"; if (P.get('manual') !== '1') simRivals(); else if (P.get('ghost')) { G.ghostTest = true; await simRivals(); } if (auto) begin(); if (P.get('manual') === '1') return; let last = performance.now(); const loop = n => { requestAnimationFrame(loop); const dt = (n - last) / 1000; last = n; if (paused || dt <= 0) return; G.dtLast = dt; step(dt); render(); }; requestAnimationFrame(loop); }).catch(e => {
   errs.push(String(e)); console.error(e);
   const b = $('#go');
   b.textContent = '불러오기 실패 · 다시 시도';
