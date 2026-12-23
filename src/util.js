@@ -69,7 +69,14 @@ export function fsMat(fragmentShader, uniforms, extra = {}) { return new THREE.S
 // 貼圖
 const loader = new THREE.TextureLoader(); export const pending = [];
 export function tex(name, srgb = false, rep = true) {
-  const t = loader.load(import.meta.env.BASE_URL + 'tex/' + name); if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  pending.push(new Promise((res, rej) => { const i = setInterval(() => { if (t.image && t.image.complete !== false && t.image.width) { clearInterval(i); res(); } }, 20); setTimeout(() => { clearInterval(i); rej(new Error('tex ' + name)); }, 20000); })); return t;
+  let resolveLoad, rejectLoad;
+  const done = new Promise((resolve, reject) => { resolveLoad = resolve; rejectLoad = reject; });
+  const url = import.meta.env.BASE_URL + 'tex/' + name;
+  const t = loader.load(url, resolveLoad, undefined, () => rejectLoad(new Error(`Texture could not load: ${name}`)));
+  if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  pending.push(done);
+  return t;
 }
 export const pbr = n => ({ c: tex(n + '_c.jpg', true), n: tex(n + '_n.jpg'), m: tex(n + '_m.jpg') });
