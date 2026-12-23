@@ -53,7 +53,7 @@ export function buildLevel(main) {
   // 游走水雷：左右來回，不能靠背位置
   mine(M.falls + 262, 0, 4.4); mine(M.skim + 372, 0, 4.6); mine(M.rails + 262, 0, 4.2); mine(M.dish + 420, 0, 4.4); mine(M.dish + 610, 0, 4.6); mine(M.wall + 292, 0, 4.2); mine(M.sprint + 160, 0, 4.4);
   // 風羽：五根，藏在要冒點險的地方
-  const fe = (path, s, d, h, hint) => items.feathers.push({ path, s, d, h, hint }); fe(rails[4], 96, 0, 3.6, '激流彎的高空滑軌'); fe(main, M.gap1 + 34, -4.2, 7.6, '第一座斷橋的上空'); fe(main, M.skim + 236, -9.2, 4.6, '貼海路段沒有護欄的那一側'); fe(rails[6], 300, 0, 3.8, '望遠鏡島的內圈滑軌'); fe(main, (main.loops[3].s0 + main.loops[3].s1) / 2, 0, 5.2, '最大迴圈的頂端');
+  const fe = (path, s, d, h, hint) => items.feathers.push({ path, s, d, h, hint }); fe(rails[4], 96, 0, 3.6, "급류 코너 위쪽의 공중 레일"); fe(main, M.gap1 + 34, -4.2, 7.6, "첫 번째 끊어진 다리 위"); fe(main, M.skim + 236, -9.2, 4.6, "해안 구간에서 난간이 없는 쪽"); fe(rails[6], 300, 0, 3.8, "망원경 섬의 안쪽 레일"); fe(main, (main.loops[3].s0 + main.loops[3].s1) / 2, 0, 5.2, "가장 큰 루프의 꼭대기");
   items.checks = [M.falls, M.slalom + 190, M.skim + 10, M.cork - 40, M.dish - 30, M.loop2 - 110, M.wall - 10, M.crest + 130].map(s => ({ s }));
   const w = newFrame(); for (const k of ['cogs', 'pads', 'springs', 'mines', 'crates', 'drones', 'feathers']) for (const o of items[k]) { frameAt(o.path, o.s, w); o.f = { p: [...w.p], t: [...w.t], u: [...w.u], r: [...w.r] }; o.pos = [0, 1, 2].map(i => w.p[i] + w.r[i] * o.d + w.u[i] * (o.h || 0)); o.alive = true; }
   for (const c of items.checks) c.done = false;
